@@ -7,6 +7,9 @@ import lu.ckbot.repo.SubscriptionRepository;
 import lu.ckbot.subscriptions.Subscription;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -41,6 +44,7 @@ public class WatchCheckService {
             boolean hasSlots = html.contains("avaliable") || html.contains("ordered");
             if (!hasSlots) break;
 
+
             var slots = parser.parse(html);
             if (slots.isEmpty()) break;
 
@@ -57,7 +61,7 @@ public class WatchCheckService {
                     st.setSlotKey(slotKey);
                     st.setLastStatus("FREE");
                     seenRepo.save(st);
-                    System.out.println(sub.getChatId()+ " Free: " + sub.getSport() + " " + sub.getDate() + " " + slot.court() + " " + slot.timeRange());
+                    System.out.println(LocalDate.now()+ " time: " + LocalTime.now() + " id:" + sub.getChatId() + " Free: " + sub.getSport() + " " + sub.getDate() + " " + slot.court() + " " + slot.timeRange());
                     log.info("chatID:" + sub.getChatId(),
                             "✅ Free slot: " + sub.getSport() + " " + dateIso + " " + slot.court() + " " + slot.timeRange());
                     tg.send(sub.getChatId(),
@@ -123,8 +127,13 @@ public class WatchCheckService {
                 if (!stillActive(sub)) {
                     return;
                 }
+                if (LocalDateTime.now().isAfter(LocalDateTime.of(sub.getDate(), sub.getTimeFrom())))
+                {
+                   return;
+                    // System.out.println("WRONG! " + LocalDate.now() + " " + LocalTime.now ()+ " " + sub.getDate() + " " + sub.getTimeFrom());
+                }
 
-                System.out.println(chatId + " Free: " + sub.getSport() + " " + sub.getDate() + " " + slot.court() + " " + slot.timeRange());
+                System.out.println(LocalDate.now()+ " time: " + LocalTime.now() + " id:" + chatId + " Free: " + sub.getSport() + " " + sub.getDate() + " " + slot.court() + " " + slot.timeRange());
                 log.info("chatID" + chatId,
                         "✅ Free: " + sub.getSport() + " " + sub.getDate() + " " + slot.court() + " " + slot.timeRange());
                 tg.send(chatId,
@@ -135,5 +144,5 @@ public class WatchCheckService {
 
     private boolean stillActive(Subscription sub) {
         return subRepo.existsByIdAndActiveTrue(sub.getId());
-     }
+    }
 }

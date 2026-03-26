@@ -31,8 +31,8 @@ public class SubscriptionService {
 
         var timeRange = parts[3].split("-");
         if (timeRange.length != 2) throw new IllegalArgumentException("Time: 18:00-22:00");
-        LocalTime from = LocalTime.parse(timeRange[0]);
-        LocalTime to = LocalTime.parse(timeRange[1]);
+        LocalTime from = LocalTime.parse(timeRange[0].trim());
+        LocalTime to = LocalTime.parse(timeRange[1].trim());
 
         var s = new Subscription();
         s.setChatId(chatId);
@@ -72,7 +72,7 @@ public class SubscriptionService {
             repo.save(sub);
         }
 
-        System.out.println("Истекшие подписки деактивированы: " + expiredSubscriptions.size());
+        System.out.println("Expired subscriptions have been deactivated.: " + expiredSubscriptions.size());
     }
 
     public Subscription createAndReturn(long chatId, String sport, LocalDate date, LocalTime from, LocalTime to) {

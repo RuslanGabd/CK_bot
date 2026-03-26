@@ -19,7 +19,7 @@ public class CalendarKeyboard {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
 
         // Header with month navigation
-        String title = ym.getMonth().getDisplayName(TextStyle.FULL, new Locale("ru")) + " " + ym.getYear();
+        String title = ym.getMonth().getDisplayName(TextStyle.FULL, new Locale("eng")) + " " + ym.getYear();
         rows.add(List.of(
                 btn("⬅️", "W|CM|" + ym.minusMonths(1)),
                 btn(title, "W|X|NA"), // no-op
@@ -28,13 +28,13 @@ public class CalendarKeyboard {
 
         // Weekday header (Mon..Sun)
         rows.add(List.of(
-                btn("Пн", "W|X|NA"),
-                btn("Вт", "W|X|NA"),
-                btn("Ср", "W|X|NA"),
-                btn("Чт", "W|X|NA"),
-                btn("Пт", "W|X|NA"),
-                btn("Сб", "W|X|NA"),
-                btn("Вс", "W|X|NA")
+                btn("Mo", "W|X|NA"),
+                btn("Tu", "W|X|NA"),
+                btn("We", "W|X|NA"),
+                btn("Th", "W|X|NA"),
+                btn("Fr", "W|X|NA"),
+                btn("Sa", "W|X|NA"),
+                btn("Su", "W|X|NA")
         ));
 
         LocalDate first = ym.atDay(1);

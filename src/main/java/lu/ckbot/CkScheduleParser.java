@@ -23,31 +23,39 @@ public class CkScheduleParser {
         Document doc = Jsoup.parse(html);
         List<Slot> result = new ArrayList<>();
 
-        // Root container for the schedule
-        Element root = doc.selectFirst("table.allarea");
+        Element root = doc.selectFirst("table.day-reservations-table");
         if (root == null) {
-            log.warn("Schedule root (table.allarea) not found");
+            log.warn("Schedule root (table.day-reservations-table) not found");
             return result;
         }
 
-        // Only the real schedule table(s)
-        // Use > tbody to avoid catching nested tbodys accidentally
-        Elements courtBodies = root.select("table.areaPeriods > tbody");
+        Elements courtTables = root.select("table.day-reservations-table-area");
+        log.debug("Found court tables: {}", courtTables.size());
 
-        log.debug("Found court tbodys: {}", courtBodies.size());
-
-        for (Element tbody : courtBodies) {
-            Element th = tbody.selectFirst("tr > th");  // direct-ish
-            if (th == null) continue;
+        for (Element courtTable : courtTables) {
+            Element th = courtTable.selectFirst("th");
+            if (th == null) {
+                continue;
+            }
 
             String court = clean(th.text());
 
-            for (Element td : tbody.select("tr td")) {
+            Elements slotCells = courtTable.select("td.available, td.ordered");
+            for (Element td : slotCells) {
                 SlotStatus status = statusFrom(td);
-                if (status == null) continue;
+                if (status == null) {
+                    continue;
+                }
 
-                String time = clean(td.text());
-                if (!isTimeRangeLike(time)) continue;
+                Element timeElement = td.selectFirst(".period-time-text");
+                if (timeElement == null) {
+                    continue;
+                }
+
+                String time = clean(timeElement.text());
+                if (!isTimeRangeLike(time)) {
+                    continue;
+                }
 
                 String norm = normalizeTimeRange(time);
                 log.debug("COURT {} STATUS {} TIME {}", court, status, norm);
@@ -59,9 +67,8 @@ public class CkScheduleParser {
         return result;
     }
 
-
     private SlotStatus statusFrom(Element td) {
-        if (td.hasClass("avaliable")) return SlotStatus.FREE;
+        if (td.hasClass("available")) return SlotStatus.FREE;
         if (td.hasClass("ordered")) return SlotStatus.BOOKED;
         return null;
     }
@@ -78,7 +85,6 @@ public class CkScheduleParser {
     }
 
     private String normalizeTimeRange(String s) {
-        return s.replaceAll("\\s*", "")
-                .replace("–", "-");
+        return s.replaceAll("\\s*-\\s*", " - ");
     }
 }
