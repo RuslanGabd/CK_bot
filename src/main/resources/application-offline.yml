@@ -1,0 +1,9 @@
+# Checks local startup and storage without contacting Telegram or the CK website.
+spring:
+  main:
+    keep-alive: true
+telegram:
+  bot:
+    enabled: false
+ck:
+  watcher-enabled: false

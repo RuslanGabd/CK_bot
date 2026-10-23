@@ -3,7 +3,6 @@ package lu.ckbot.telegram;
 
 import org.springframework.beans.factory.ObjectProvider;
 import lu.ckbot.subscriptions.SubscriptionService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
@@ -23,13 +22,12 @@ public class CkTelegramBot extends TelegramLongPollingBot {
     private final ObjectProvider<CallbackHandler> callbackHandlerProvider;
 
     public CkTelegramBot(
-            @Value("${telegram.bot.token}") String token,
-            @Value("${telegram.bot.username}") String username,
+            TelegramBotProperties properties,
             SubscriptionService subscriptionService,
             ObjectProvider<CallbackHandler> callbackHandlerProvider
     ) {
-        super(token);
-        this.username = username;
+        super(properties.token());
+        this.username = properties.username();
         this.subscriptionService = subscriptionService;
         this.callbackHandlerProvider = callbackHandlerProvider;
     }

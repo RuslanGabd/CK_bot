@@ -1,81 +1,127 @@
-🏓 CK Sport Center Telegram Bot
+# CK Sport Center Telegram Bot
 
-Telegram bot that monitors court availability on the CK Sport Center website and notifies users when matching free slots appear.
+A Java bot that checks court availability on the CK Sport Center website and notifies subscribed Telegram users when matching slots become free.
 
-Built with Java + Spring Boot.
+- Subscriptions by sport, date and time range.
+- Scheduled polling, grouped to avoid fetching the same page for each subscriber.
+- Stored slot status to prevent repeated notifications.
+- SQLite by default; optional PostgreSQL profile.
 
-🚀 Features
+Built with **Java 21**, Spring Boot 3.5, Spring Data JPA, Jsoup, TelegramBots and Log4j2. This is a background bot; it does not serve a web page or expose an HTTP port.
 
-Create subscription by sport, date and time range
+## Build and test
 
-Automatic slot monitoring (scheduled polling)
+Requires JDK **21 or newer**. Maven **3.9.9** is downloaded by the included wrapper; a separate Maven installation is unnecessary.
 
-Instant Telegram notifications when slot becomes FREE
+```sh
+./mvnw clean verify
+```
 
-Duplicate notification prevention (seen_slots)
+Windows PowerShell:
 
-SQLite or PostgreSQL support
+```powershell
+.\mvnw.cmd clean verify
+```
 
-Docker ready
+The executable application is **`target/ckbot.jar`**. Tests use mocks and a temporary SQLite database; no Telegram token or live website access is needed.
 
-🛠 Tech Stack
+## Local startup
 
- - Java 21
+1. Copy `.env.example` to `.env`.
+2. Set `TELEGRAM_BOT_TOKEN` from BotFather and `TELEGRAM_BOT_USERNAME` to your bot username, without `@`.
+3. Build the application, then run:
 
- - Spring Boot
+```sh
+bash scripts/run-local.sh
+```
 
- - Spring Data JPA
+The launcher reads `.env`, creates `data/` and `logs/`, and starts `target/ckbot.jar`. Alternatively, export the variables in your shell, create those directories and run `java -jar target/ckbot.jar` directly. Java itself does not load `.env`.
 
- - Jsoup (HTML parsing)
+PowerShell after editing `.env`:
 
- - TelegramBots API
+```powershell
+Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
+    $name, $value = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($name, $value, 'Process')
+}
+New-Item -ItemType Directory -Force data, logs | Out-Null
+java -jar target/ckbot.jar
+```
 
- - SQLite / PostgreSQL
+Open your bot in Telegram and send `/start`. Live startup registers a long-polling session and requires a valid token and network access. Run only one polling instance per token.
 
-Docker
+## Docker
 
-⚙️ Configuration
+Requires Docker with BuildKit. No local Java or Maven installation is needed. Create and edit `.env` as above, then:
 
-    application.yml
+```sh
+docker build -t ckbot .
+docker run -d --name ckbot --restart unless-stopped --env-file .env \
+  -v ckbot-data:/app/data -v ckbot-logs:/app/logs ckbot
+docker logs -f ckbot
+```
 
-    telegram:
-    bot:
-    token: YOUR_BOT_TOKEN
-    username: YOUR_BOT_USERNAME
+For PowerShell, put the `docker run` command on one line. The image builds the application from source and runs as UID 10001 with Java 21. Named volumes preserve SQLite data and logs when the container is replaced. `.env`, local databases and logs are excluded from the build context and Git.
 
-    ck:
-    base-url: https://example.com
+```sh
+docker stop ckbot
+docker rm ckbot
+```
 
-    spring:
-    datasource:
-    url: jdbc:sqlite:ckbot.db
+These commands retain the named volumes. Rebuild the image after source changes; remove the old container and repeat `docker run` to use the new image.
 
-▶️ Run Locally
+## Check startup without external services
 
-    ./mvnw clean package
-    java -jar target/ckbot.jar
+The `offline` profile disables Telegram registration and all scheduled polling/cleanup. It initializes the local database and keeps the process running, without sending notifications.
 
-🐳 Run with Docker
+```sh
+bash scripts/run-local.sh --spring.profiles.active=offline
+```
 
-    docker build -t ckbot .
-    docker run -d -e TELEGRAM_BOT_TOKEN=YOUR_TOKEN ckbot
+For a repeatable check that creates its own temporary database, verifies schema creation, and stops its process afterward, use Python 3:
 
-🔄 How It Works
+```sh
+python3 scripts/smoke-test.py
+# Also check the image, with container networking disabled:
+python3 scripts/smoke-test.py --docker-image ckbot
+```
 
-User creates subscription
+GitHub Actions runs the Maven tests, JAR smoke check, Docker build and container smoke check. Automated checks do not exercise the real Telegram API or current CK website HTML.
 
-Scheduler polls CK website
+## Configuration
 
-HTML is parsed with Jsoup
+| Variable | Purpose / default |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Required for live polling; keep private |
+| `TELEGRAM_BOT_USERNAME` | Required for live polling; omit `@` |
+| `CK_BASE_URL` | `https://ck-sportcenter.lu` |
+| `CK_POLL_INTERVAL_MS` | `60000` milliseconds |
+| `DB_URL` | `jdbc:sqlite:./data/ckbot.db` |
+| `TZ` | Process timezone; example uses `Europe/Luxembourg` |
+| `SPRING_PROFILES_ACTIVE` | Optional `offline` or `postgres` profile |
 
-Matching FREE slots trigger Telegram notification
+Do not commit a real token. Missing live credentials cause startup to fail with a configuration message. Logs go to stdout and rotating files under `logs/`.
 
-Slot stored in seen_slots to avoid duplicates
+### PostgreSQL
 
-    📌 Example Notification
-    🎾 Tennis
-    📅 26.02.2026
-    🏟 Court 1
-    ⏰ 09:00-10:00
+Supply an existing PostgreSQL database and set these additional variables in `.env`:
 
-    ✅ Slot is now FREE!
+```dotenv
+SPRING_PROFILES_ACTIVE=postgres
+DB_URL=jdbc:postgresql://localhost:5432/ckbot
+DB_USER=ckbot
+DB_PASSWORD=replace-with-your-private-password
+```
+
+For Docker, the JDBC hostname must be reachable from the application container; `localhost` refers to that container. The PostgreSQL profile selects the PostgreSQL driver/dialect rather than the default SQLite configuration. Back up an existing database before upgrades; the current application uses Hibernate schema update rather than versioned migrations. Move between database engines as a deliberate data migration.
+
+## Repository structure
+
+```text
+.mvn/                  Maven Wrapper configuration
+src/main/java/lu/ckbot/ Bot, parser, repositories, subscriptions and scheduled jobs
+src/main/resources/    Runtime profiles and logging
+src/test/              Notification, configuration and SQLite startup regressions
+scripts/               Local launcher and disposable startup checks
+Dockerfile             Source build and non-root Java runtime
+```

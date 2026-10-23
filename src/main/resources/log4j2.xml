@@ -4,6 +4,9 @@
     </Properties>
 
     <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="%d{yyyy-MM-dd HH:mm:ss} %-5p [%t] %c{1} - %m%n"/>
+        </Console>
         <RollingFile name="RollingFile"
                      fileName="${LOG_DIR}/app.log"
                      filePattern="${LOG_DIR}/app-%d{yyyy-MM-dd}-%i.log.gz"
@@ -32,10 +35,12 @@
 
     <Loggers>
         <Root level="info">
+            <AppenderRef ref="Console"/>
             <AppenderRef ref="RollingFile"/>
         </Root>
 
         <Logger name="lu.ckbot" level="debug" additivity="false">
+            <AppenderRef ref="Console"/>
             <AppenderRef ref="RollingFile"/>
         </Logger>
     </Loggers>

@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: ckbot
+  main:
+    web-application-type: none
+  datasource:
+    url: ${DB_URL:jdbc:sqlite:./data/ckbot.db}
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 1
+      connection-init-sql: PRAGMA busy_timeout=5000
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+telegram:
+  bot:
+    enabled: ${TELEGRAM_BOT_ENABLED:true}
+    token: ${TELEGRAM_BOT_TOKEN:}
+    username: ${TELEGRAM_BOT_USERNAME:}
+
+ck:
+  base-url: ${CK_BASE_URL:https://ck-sportcenter.lu}
+  poll-interval-ms: ${CK_POLL_INTERVAL_MS:60000}
+  watcher-enabled: ${CK_WATCHER_ENABLED:true}

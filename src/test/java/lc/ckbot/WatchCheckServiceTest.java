@@ -45,17 +45,17 @@ class WatchCheckServiceTest {
     private WatchCheckService service;
 
     private Subscription sub;
+    private final LocalDate date = LocalDate.now().plusDays(1);
 
     @BeforeEach
     void setUp() {
-        sub = mock(Subscription.class);
-
-        when(sub.getId()).thenReturn(10L);
-        when(sub.getChatId()).thenReturn(12345L);
-        when(sub.getSport()).thenReturn("tennis");
-        when(sub.getDate()).thenReturn(LocalDate.of(2026, 3, 10));
-        when(sub.getTimeFrom()).thenReturn(LocalTime.of(10, 0));
-        when(sub.getTimeTo()).thenReturn(LocalTime.of(12, 0));
+        sub = new Subscription();
+        sub.setId(10L);
+        sub.setChatId(12345L);
+        sub.setSport("tennis");
+        sub.setDate(date);
+        sub.setTimeFrom(LocalTime.of(10, 0));
+        sub.setTimeTo(LocalTime.of(12, 0));
     }
 
     @Test
@@ -67,25 +67,25 @@ class WatchCheckServiceTest {
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 2)).thenReturn("no slots");
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
         when(parser.parse(html)).thenReturn(List.of(slot));
         when(seenRepo.findByChatIdAndSlotKey(
                 eq(12345L),
-                eq("tennis|2026-03-10|Court 1|10:30-11:30"))
+                eq("tennis|" + date + "|Court 1|10:30-11:30"))
         ).thenReturn(Optional.empty());
 
         service.checkNow(sub);
 
         verify(seenRepo).save(argThat(saved ->
                 saved.getChatId() == 12345L &&
-                        "tennis|2026-03-10|Court 1|10:30-11:30".equals(saved.getSlotKey()) &&
+                        ("tennis|" + date + "|Court 1|10:30-11:30").equals(saved.getSlotKey()) &&
                         "FREE".equals(saved.getLastStatus())
         ));
 
         verify(tg).send(
                 eq(12345L),
-                eq("✅ Free slot: tennis 2026-03-10 Court 1 10:30-11:30")
+                eq("✅ Free slot: tennis " + date + " Court 1 10:30-11:30")
         );
     }
 
@@ -98,7 +98,8 @@ class WatchCheckServiceTest {
                 CkScheduleParser.SlotStatus.BOOKED
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
         when(parser.parse(html)).thenReturn(List.of(slot));
 
         service.checkNow(sub);
@@ -116,7 +117,8 @@ class WatchCheckServiceTest {
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
         when(parser.parse(html)).thenReturn(List.of(slot));
 
         service.checkNow(sub);
@@ -136,14 +138,15 @@ class WatchCheckServiceTest {
 
         SeenSlot existing = new SeenSlot();
         existing.setChatId(12345L);
-        existing.setSlotKey("tennis|2026-03-10|Court 1|10:30-11:30");
+        existing.setSlotKey("tennis|" + date + "|Court 1|10:30-11:30");
         existing.setLastStatus("FREE");
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
         when(parser.parse(html)).thenReturn(List.of(slot));
         when(seenRepo.findByChatIdAndSlotKey(
                 eq(12345L),
-                eq("tennis|2026-03-10|Court 1|10:30-11:30"))
+                eq("tennis|" + date + "|Court 1|10:30-11:30"))
         ).thenReturn(Optional.of(existing));
 
         service.checkNow(sub);
@@ -154,13 +157,13 @@ class WatchCheckServiceTest {
 
     @Test
     void checkGroup_shouldFetchPagesOnlyOnceAndNotifyEachMatchingSubscriber() {
-        Subscription sub2 = mock(Subscription.class);
-        when(sub2.getId()).thenReturn(20L);
-        when(sub2.getChatId()).thenReturn(999L);
-        when(sub2.getSport()).thenReturn("tennis");
-        when(sub2.getDate()).thenReturn(LocalDate.of(2026, 3, 10));
-        when(sub2.getTimeFrom()).thenReturn(LocalTime.of(10, 0));
-        when(sub2.getTimeTo()).thenReturn(LocalTime.of(12, 0));
+        Subscription sub2 = new Subscription();
+        sub2.setId(20L);
+        sub2.setChatId(999L);
+        sub2.setSport("tennis");
+        sub2.setDate(date);
+        sub2.setTimeFrom(LocalTime.of(10, 0));
+        sub2.setTimeTo(LocalTime.of(12, 0));
 
         String html1 = "avaliable";
         String html2 = "ordered";
@@ -176,8 +179,8 @@ class WatchCheckServiceTest {
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html1);
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 2)).thenReturn(html2);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html1);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn(html2);
 
         when(parser.parse(html1)).thenReturn(List.of(slot1));
         when(parser.parse(html2)).thenReturn(List.of(slot2));
@@ -190,10 +193,10 @@ class WatchCheckServiceTest {
 
         when(seenRepo.save(any(SeenSlot.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.checkGroup("tennis", "2026-03-10", List.of(sub, sub2));
+        service.checkGroup("tennis", date.toString(), List.of(sub, sub2));
 
-        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", "2026-03-10", 1);
-        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", "2026-03-10", 2);
+        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", date.toString(), 1);
+        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", date.toString(), 2);
 
         verify(tg).send(eq(12345L), contains("Court 1"));
         verify(tg).send(eq(12345L), contains("Court 2"));
@@ -216,8 +219,8 @@ class WatchCheckServiceTest {
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 2)).thenReturn("no slots");
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
         when(parser.parse(html)).thenReturn(List.of(slot1, slot2));
 
         when(seenRepo.findByChatId(12345L)).thenReturn(List.of());
@@ -225,7 +228,7 @@ class WatchCheckServiceTest {
 
         when(seenRepo.save(any(SeenSlot.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.checkGroup("tennis", "2026-03-10", List.of(sub));
+        service.checkGroup("tennis", date.toString(), List.of(sub));
 
         verify(seenRepo, times(1)).save(any(SeenSlot.class));
         verify(tg, never()).send(anyLong(), anyString());
@@ -243,15 +246,15 @@ class WatchCheckServiceTest {
 
         SeenSlot existing = new SeenSlot();
         existing.setChatId(12345L);
-        existing.setSlotKey("tennis|2026-03-10|Court 1|10:30-11:30");
+        existing.setSlotKey("tennis|" + date + "|Court 1|10:30-11:30");
         existing.setLastStatus("FREE");
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 2)).thenReturn("no slots");
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
         when(parser.parse(html)).thenReturn(List.of(slot));
         when(seenRepo.findByChatId(12345L)).thenReturn(List.of(existing));
 
-        service.checkGroup("tennis", "2026-03-10", List.of(sub));
+        service.checkGroup("tennis", date.toString(), List.of(sub));
 
         verify(seenRepo, never()).save(any());
         verify(tg, never()).send(anyLong(), anyString());
@@ -259,9 +262,9 @@ class WatchCheckServiceTest {
 
     @Test
     void checkGroup_shouldBreakWhenHtmlHasNoSlotsMarker() {
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn("empty page");
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn("empty page");
 
-        service.checkGroup("tennis", "2026-03-10", List.of(sub));
+        service.checkGroup("tennis", date.toString(), List.of(sub));
 
         verify(parser, never()).parse(anyString());
         verify(seenRepo).findByChatId(12345L);
@@ -272,14 +275,14 @@ class WatchCheckServiceTest {
     void checkGroup_shouldBreakWhenParserReturnsEmptyList() {
         String html = "avaliable";
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", "2026-03-10", 1)).thenReturn(html);
+        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
         when(parser.parse(html)).thenReturn(List.of());
         when(seenRepo.findByChatId(12345L)).thenReturn(List.of());
 
-        service.checkGroup("tennis", "2026-03-10", List.of(sub));
+        service.checkGroup("tennis", date.toString(), List.of(sub));
 
-        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", "2026-03-10", 1);
-        verify(ckHttpClient, never()).fetchScheduleHtml("tennis", "2026-03-10", 2);
+        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", date.toString(), 1);
+        verify(ckHttpClient, never()).fetchScheduleHtml("tennis", date.toString(), 2);
         verify(tg, never()).send(anyLong(), anyString());
     }
 }
