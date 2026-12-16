@@ -60,16 +60,15 @@ class WatchCheckServiceTest {
 
     @Test
     void checkNow_shouldSendMessageAndSaveSeenSlot_whenFreeMatchingSlotIsNew() {
-        String html = "avaliable";
+        String html = "available";
         var slot = new CkScheduleParser.Slot(
                 "Court 1",
                 "10:30-11:30",
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
-        when(parser.parse(html)).thenReturn(List.of(slot));
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html);
+        when(parser.parse(html)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot), List.of()));
         when(seenRepo.findByChatIdAndSlotKey(
                 eq(12345L),
                 eq("tennis|" + date + "|Court 1|10:30-11:30"))
@@ -91,16 +90,15 @@ class WatchCheckServiceTest {
 
     @Test
     void checkNow_shouldNotSend_whenSlotIsNotFree() {
-        String html = "avaliable";
+        String html = "available";
         var slot = new CkScheduleParser.Slot(
                 "Court 1",
                 "10:30-11:30",
                 CkScheduleParser.SlotStatus.BOOKED
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
-        when(parser.parse(html)).thenReturn(List.of(slot));
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html);
+        when(parser.parse(html)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot), List.of()));
 
         service.checkNow(sub);
 
@@ -110,16 +108,15 @@ class WatchCheckServiceTest {
 
     @Test
     void checkNow_shouldNotSend_whenSlotDoesNotIntersectSubscriptionTime() {
-        String html = "avaliable";
+        String html = "available";
         var slot = new CkScheduleParser.Slot(
                 "Court 1",
                 "13:00-14:00",
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
-        when(parser.parse(html)).thenReturn(List.of(slot));
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html);
+        when(parser.parse(html)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot), List.of()));
 
         service.checkNow(sub);
 
@@ -129,7 +126,7 @@ class WatchCheckServiceTest {
 
     @Test
     void checkNow_shouldNotSend_whenSameSlotAlreadySeenAsFree() {
-        String html = "avaliable";
+        String html = "available";
         var slot = new CkScheduleParser.Slot(
                 "Court 1",
                 "10:30-11:30",
@@ -141,9 +138,8 @@ class WatchCheckServiceTest {
         existing.setSlotKey("tennis|" + date + "|Court 1|10:30-11:30");
         existing.setLastStatus("FREE");
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
-        when(parser.parse(html)).thenReturn(List.of(slot));
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html);
+        when(parser.parse(html)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot), List.of()));
         when(seenRepo.findByChatIdAndSlotKey(
                 eq(12345L),
                 eq("tennis|" + date + "|Court 1|10:30-11:30"))
@@ -165,7 +161,7 @@ class WatchCheckServiceTest {
         sub2.setTimeFrom(LocalTime.of(10, 0));
         sub2.setTimeTo(LocalTime.of(12, 0));
 
-        String html1 = "avaliable";
+        String html1 = "available";
         String html2 = "ordered";
 
         var slot1 = new CkScheduleParser.Slot(
@@ -179,11 +175,11 @@ class WatchCheckServiceTest {
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html1);
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn(html2);
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html1);
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 2)).thenReturn(html2);
 
-        when(parser.parse(html1)).thenReturn(List.of(slot1));
-        when(parser.parse(html2)).thenReturn(List.of(slot2));
+        when(parser.parse(html1)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot1), List.of(2)));
+        when(parser.parse(html2)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot2), List.of()));
 
         when(seenRepo.findByChatId(12345L)).thenReturn(List.of());
         when(seenRepo.findByChatId(999L)).thenReturn(List.of());
@@ -195,8 +191,8 @@ class WatchCheckServiceTest {
 
         service.checkGroup("tennis", date.toString(), List.of(sub, sub2));
 
-        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", date.toString(), 1);
-        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", date.toString(), 2);
+        verify(ckHttpClient, times(1)).fetchScheduleHtml(1, date.toString(), 1);
+        verify(ckHttpClient, times(1)).fetchScheduleHtml(1, date.toString(), 2);
 
         verify(tg).send(eq(12345L), contains("Court 1"));
         verify(tg).send(eq(12345L), contains("Court 2"));
@@ -206,7 +202,7 @@ class WatchCheckServiceTest {
 
     @Test
     void checkGroup_shouldStopProcessingUser_whenSubscriptionIsInactive() {
-        String html = "avaliable";
+        String html = "available";
 
         var slot1 = new CkScheduleParser.Slot(
                 "Court 1",
@@ -219,9 +215,8 @@ class WatchCheckServiceTest {
                 CkScheduleParser.SlotStatus.FREE
         );
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
-        when(parser.parse(html)).thenReturn(List.of(slot1, slot2));
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html);
+        when(parser.parse(html)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot1, slot2), List.of()));
 
         when(seenRepo.findByChatId(12345L)).thenReturn(List.of());
         when(subRepo.existsByIdAndActiveTrue(10L)).thenReturn(false);
@@ -236,7 +231,7 @@ class WatchCheckServiceTest {
 
     @Test
     void checkGroup_shouldNotSendForAlreadyKnownFreeSlot() {
-        String html = "avaliable";
+        String html = "available";
 
         var slot = new CkScheduleParser.Slot(
                 "Court 1",
@@ -249,9 +244,8 @@ class WatchCheckServiceTest {
         existing.setSlotKey("tennis|" + date + "|Court 1|10:30-11:30");
         existing.setLastStatus("FREE");
 
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 2)).thenReturn("no slots");
-        when(parser.parse(html)).thenReturn(List.of(slot));
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html);
+        when(parser.parse(html)).thenReturn(new CkScheduleParser.SchedulePage(List.of(slot), List.of()));
         when(seenRepo.findByChatId(12345L)).thenReturn(List.of(existing));
 
         service.checkGroup("tennis", date.toString(), List.of(sub));
@@ -261,28 +255,17 @@ class WatchCheckServiceTest {
     }
 
     @Test
-    void checkGroup_shouldBreakWhenHtmlHasNoSlotsMarker() {
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn("empty page");
+    void checkGroup_shouldStopWhenThereAreNoSlotsOrAdditionalPages() {
+        String html = "available";
 
-        service.checkGroup("tennis", date.toString(), List.of(sub));
-
-        verify(parser, never()).parse(anyString());
-        verify(seenRepo).findByChatId(12345L);
-        verify(tg, never()).send(anyLong(), anyString());
-    }
-
-    @Test
-    void checkGroup_shouldBreakWhenParserReturnsEmptyList() {
-        String html = "avaliable";
-
-        when(ckHttpClient.fetchScheduleHtml("tennis", date.toString(), 1)).thenReturn(html);
-        when(parser.parse(html)).thenReturn(List.of());
+        when(ckHttpClient.fetchScheduleHtml(1, date.toString(), 1)).thenReturn(html);
+        when(parser.parse(html)).thenReturn(new CkScheduleParser.SchedulePage(List.of(), List.of()));
         when(seenRepo.findByChatId(12345L)).thenReturn(List.of());
 
         service.checkGroup("tennis", date.toString(), List.of(sub));
 
-        verify(ckHttpClient, times(1)).fetchScheduleHtml("tennis", date.toString(), 1);
-        verify(ckHttpClient, never()).fetchScheduleHtml("tennis", date.toString(), 2);
+        verify(ckHttpClient, times(1)).fetchScheduleHtml(1, date.toString(), 1);
+        verify(ckHttpClient, never()).fetchScheduleHtml(1, date.toString(), 2);
         verify(tg, never()).send(anyLong(), anyString());
     }
 }

@@ -10,8 +10,10 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Log4j2
@@ -38,58 +40,45 @@ public class WatchCheckService {
     public void checkNow(Subscription sub) {
         String dateIso = sub.getDate().toString();
 
-        for (int page = 1; page <= 2; page++) {
-            String html = ckHttpClient.fetchScheduleHtml(sub.getSport(), dateIso, page);
+        forEachSlot(sub.getSport(), dateIso, slot -> {
+            if (slot.status() != CkScheduleParser.SlotStatus.FREE) return;
+            if (!TimeRangeUtil.intersects(slot.timeRange(), sub.getTimeFrom(), sub.getTimeTo())) return;
 
-            boolean hasSlots = html.contains("avaliable") || html.contains("ordered");
-            if (!hasSlots) break;
+            String slotKey = sub.getSport() + "|" + sub.getDate() + "|" + slot.court() + "|" + slot.timeRange();
+            var prev = seenRepo.findByChatIdAndSlotKey(sub.getChatId(), slotKey);
 
-
-            var slots = parser.parse(html);
-            if (slots.isEmpty()) break;
-
-            for (var slot : slots) {
-                if (slot.status() != CkScheduleParser.SlotStatus.FREE) continue;
-                if (!TimeRangeUtil.intersects(slot.timeRange(), sub.getTimeFrom(), sub.getTimeTo())) continue;
-
-                String slotKey = sub.getSport() + "|" + sub.getDate() + "|" + slot.court() + "|" + slot.timeRange();
-                var prev = seenRepo.findByChatIdAndSlotKey(sub.getChatId(), slotKey);
-
-                if (prev.isEmpty() || !"FREE".equals(prev.get().getLastStatus())) {
-                    SeenSlot st = prev.orElseGet(SeenSlot::new);
-                    st.setChatId(sub.getChatId());
-                    st.setSlotKey(slotKey);
-                    st.setLastStatus("FREE");
-                    seenRepo.save(st);
-                    System.out.println(LocalDate.now()+ " time: " + LocalTime.now() + " id:" + sub.getChatId() + " Free: " + sub.getSport() + " " + sub.getDate() + " " + slot.court() + " " + slot.timeRange());
-                    log.info("chatID:" + sub.getChatId(),
-                            "✅ Free slot: " + sub.getSport() + " " + dateIso + " " + slot.court() + " " + slot.timeRange());
-                    tg.send(sub.getChatId(),
-                            "✅ Free slot: " + sub.getSport() + " " + dateIso + " " + slot.court() + " " + slot.timeRange());
-                }
+            if (prev.isEmpty() || !"FREE".equals(prev.get().getLastStatus())) {
+                SeenSlot st = prev.orElseGet(SeenSlot::new);
+                st.setChatId(sub.getChatId());
+                st.setSlotKey(slotKey);
+                st.setLastStatus("FREE");
+                seenRepo.save(st);
+                System.out.println(LocalDate.now()+ " time: " + LocalTime.now() + " id:" + sub.getChatId() + " Free: " + sub.getSport() + " " + sub.getDate() + " " + slot.court() + " " + slot.timeRange());
+                log.info("chatID:" + sub.getChatId(),
+                        "✅ Free slot: " + sub.getSport() + " " + dateIso + " " + slot.court() + " " + slot.timeRange());
+                tg.send(sub.getChatId(),
+                        "✅ Free slot: " + sub.getSport() + " " + dateIso + " " + slot.court() + " " + slot.timeRange());
             }
+        });
+    }
+
+    public void checkGroup(String sport, String dateIso, List<Subscription> subs) {
+        List<CkScheduleParser.Slot> allSlots = new ArrayList<>();
+        forEachSlot(sport, dateIso, allSlots::add);
+
+        for (var sub : subs) {
+            processUserSubscription(sub, allSlots);
         }
     }
 
-    public void checkGroup(String sport, String dateIso, java.util.List<Subscription> subs) {
-        // 1) fetch + parse ONE time
-        java.util.List<CkScheduleParser.Slot> allSlots = new java.util.ArrayList<>();
-
-        for (int page = 1; page <= 2; page++) {
-            String html = ckHttpClient.fetchScheduleHtml(sport, dateIso, page);
-
-            boolean hasSlots = html.contains("avaliable") || html.contains("ordered");
-            if (!hasSlots) break;
-
-            var slots = parser.parse(html);
-            if (slots.isEmpty()) break;
-
-            allSlots.addAll(slots);
-        }
-
-        // 2) for every user
-        for (var sub : subs) {
-            processUserSubscription(sub, allSlots);
+    private void forEachSlot(String sport, String dateIso, Consumer<CkScheduleParser.Slot> action) {
+        for (int sportId : SportTypeMapper.sportIds(sport)) {
+            var firstPage = parser.parse(ckHttpClient.fetchScheduleHtml(sportId, dateIso, 1));
+            firstPage.slots().forEach(action);
+            for (int page : firstPage.additionalPages()) {
+                var schedulePage = parser.parse(ckHttpClient.fetchScheduleHtml(sportId, dateIso, page));
+                schedulePage.slots().forEach(action);
+            }
         }
     }
 

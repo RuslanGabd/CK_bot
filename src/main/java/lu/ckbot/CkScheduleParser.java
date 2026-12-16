@@ -19,8 +19,22 @@ public class CkScheduleParser {
     public record Slot(String court, String timeRange, SlotStatus status) {
     }
 
-    public List<Slot> parse(String html) {
-        Document doc = Jsoup.parse(html);
+    public record SchedulePage(List<Slot> slots, List<Integer> additionalPages) {
+    }
+
+    public SchedulePage parse(String html) {
+        Document doc = Jsoup.parse(html == null ? "" : html);
+        List<Integer> additionalPages = doc.select(".court-tab-item[data-page]").eachAttr("data-page").stream()
+                .filter(page -> page.matches("[1-9][0-9]{0,8}"))
+                .map(Integer::parseInt)
+                .filter(page -> page > 1)
+                .distinct()
+                .sorted()
+                .toList();
+        return new SchedulePage(parseSlots(doc), additionalPages);
+    }
+
+    private List<Slot> parseSlots(Document doc) {
         List<Slot> result = new ArrayList<>();
 
         Element root = doc.selectFirst("table.day-reservations-table");
