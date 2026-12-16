@@ -3,11 +3,12 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: verify-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -34,3 +35,43 @@ jobs:
           name: test-reports
           path: target/surefire-reports/
           retention-days: 7
+      - name: Save tested image for deployment
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        run: docker save ckbot:ci | gzip -1 > ckbot-image.tar.gz
+      - name: Upload tested image
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ckbot-image
+          path: ckbot-image.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ckbot-image
+      - name: Deploy tested image over SSH
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Missing VPS_HOST}" "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}" "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/ckbot_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/ckbot_deploy ~/.ssh/known_hosts' EXIT
+          ssh -T -i ~/.ssh/ckbot_deploy -o IdentitiesOnly=yes \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+            "ckdeploy@$VPS_HOST" < ckbot-image.tar.gz
