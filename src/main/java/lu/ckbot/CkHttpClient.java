@@ -33,12 +33,12 @@ public class CkHttpClient {
     }
 
 
-    public String fetchScheduleHtml(String sport, String dateIso, int page) {
-        int typeId = SportTypeMapper.typeId(sport);
-        log.debug("Fetching schedule: sport={}, date={}, page={}", sport, dateIso, page);
+    public String fetchScheduleHtml(int sportId, String dateIso, int page) {
+        log.debug("Fetching schedule: sportId={}, date={}, page={}", sportId, dateIso, page);
         String url = baseUrl + "/reservations.php"
-                + "?action=showRevervations"
-                + "&type_id=" + typeId
+                + "?action=showReservations"
+                + "&type_id=1"
+                + "&sport_id=" + sportId
                 + "&date=" + dateIso
                 + "&page=" + page;
         return client.get().uri(url).retrieve().body(String.class);
